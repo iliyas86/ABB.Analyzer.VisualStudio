@@ -62,7 +62,7 @@ internal sealed class GitCheckout
 /// </summary>
 internal static class GitSkillSourceService
 {
-    public const string DefaultRegistryUrl = "https://github.com/ABB-AU-PCP/ABB-Skill-Registry-Assistant.git";
+    public const string DefaultRegistryUrl = "https://github.com/ABB-AU-PCP/abb-developer-assistant/tree/main/skill-discovery-agent/skills";
 
     private const int DefaultTimeoutMs = 180_000;
 

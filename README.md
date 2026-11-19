@@ -21,10 +21,16 @@ The extension uses the **QUACK** analysis engine. A tested, self-contained `quac
 - Connect to Azure DevOps Services, fetch a work item, and turn its acceptance criteria into editable checkpoints
 - Preview saved staged, unstaged, and untracked Git changes alongside the checkpoints
 - Evaluate checkpoints with the selected GitHub Copilot model and review cited diff evidence
+- Browse, review, and install reusable Copilot skills from local, Git, or MCP sources
 - Inspect and copy raw JSON returned by QUACK
 - Navigate from findings and files to the relevant source location
 - Follow the active Visual Studio light or dark theme
 - Cancel supported long-running operations
+
+## User documentation
+
+- [ABB Analyze Skills: End-User Guide](docs/Skills_User_Guide.md) — browse, review, install, and troubleshoot skills.
+- [Feature Presentation Guide](FEATURES_PRESENTATION_GUIDE.md) — overview and demonstration flow for ABB Analyze features.
 
 ## Architecture
 

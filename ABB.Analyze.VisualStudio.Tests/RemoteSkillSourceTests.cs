@@ -59,7 +59,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
     }
 
     [DataTestMethod]
-    [DataRow("https://github.com/ABB-AU-PCP/ABB-Skill-Registry-Assistant.git", true)]
+    [DataRow("https://github.com/ABB-AU-PCP/abb-developer-assistant/tree/main/skill-discovery-agent/skills", true)]
     [DataRow("ssh://git@host/team/skills.git", true)]
     [DataRow("git@github.com:team/skills.git", true)]
     [DataRow("https://github.com/anthropics/skills", true)]
@@ -90,6 +90,10 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
     [TestMethod]
     public void ParseReference_SplitsGitHubFolderLinks()
     {
+        GitRepositoryReference defaultRegistry = GitSkillSourceService.ParseReference(GitSkillSourceService.DefaultRegistryUrl);
+        Assert.AreEqual("https://github.com/ABB-AU-PCP/abb-developer-assistant.git", defaultRegistry.CloneUrl);
+        Assert.AreEqual("main/skill-discovery-agent/skills", defaultRegistry.TreePath);
+
         GitRepositoryReference repo = GitSkillSourceService.ParseReference("https://github.com/anthropics/skills");
         Assert.AreEqual("https://github.com/anthropics/skills.git", repo.CloneUrl);
         Assert.AreEqual(string.Empty, repo.TreePath);

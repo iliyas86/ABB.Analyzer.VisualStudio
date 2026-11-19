@@ -9,6 +9,9 @@ ABB Analyze is an add-on for Visual Studio that helps developers review code cha
 - It can suggest tests and run supported test commands.
 - It can connect a code change to an Azure Boards work item.
 - It can help show whether the current changes appear to meet the work item's checkpoints.
+- It includes a Skills browser for finding, reviewing, and installing reusable Copilot skills.
+
+For step-by-step instructions for the Skills browser, see [Skills User Guide](docs/Skills_User_Guide.md).
 
 ## 2. Main Features
 
@@ -39,6 +42,21 @@ ABB Analyze is an add-on for Visual Studio that helps developers review code cha
 - If model discovery is not available, ABB Analyze uses the configured default model.
 
 **Why it helps:** The user can select a preferred model without changing the review workflow.
+
+### 2.4 ABB Skills
+
+- The **Skills** tab helps users discover and install reusable skill instructions for Copilot.
+- **Local (bundled + folder)** lists skills packaged with ABB Analyze, found in the open solution, and optionally found in a local folder.
+- **Git repository** loads skills from the default ABB skills folder (`https://github.com/ABB-AU-PCP/abb-developer-assistant/tree/main/skill-discovery-agent/skills`) or a custom GitHub/Git folder link.
+- **MCP server (abbskillregistry)** uses the bundled registry MCP client to search and install skills from the selected registry.
+- Search matches skill names, descriptions, IDs, authors, tags, and categories. Category buttons narrow the list; selecting a tag searches for that tag.
+- Skill cards show their description, category, version/author when available, tags, resources, and optional Copilot trigger.
+- Users can preview `SKILL.md`, copy a trigger, install/reinstall, open an installed folder, or uninstall a skill.
+- Skills are installed into the open solution under `.github/skills` by default. A solution must be open to install.
+
+**Why it helps:** Teams can use documented, reusable task instructions without manually copying skill folders into each solution.
+
+See the [Skills User Guide](docs/Skills_User_Guide.md) for source selection, installation, and troubleshooting details.
 
 ## 3. Review Screens
 
@@ -201,18 +219,20 @@ If the user edits a checkpoint, fetches another work item, or refreshes the diff
 2. Run **Local Check** and point out the summary, risk, and findings.
 3. Run **Copilot Analysis** and show the model selector.
 4. Open **Suggested Tests** and show a recommendation and its available actions.
-5. Open **Azure Boards** and connect with a read-only PAT.
-6. Fetch work item `1443229`.
-7. Choose **Local Checkpoint** or **Copilot Checkpoint**, then review the checkpoint list.
-8. Choose **Refresh diff** to show the current changes.
-9. Choose **Evaluate**, confirm sending the story and code to Copilot, then review the results and evidence.
-10. Explain that all checkpoints must be Met for a pass; Not met fails the gate; Inconclusive means a person must review.
-11. Optionally show mutation testing and the PR description action.
+5. Open **Skills**, choose **Git repository**, and load the default ABB skills folder; search for and preview a skill, then install it into the open solution.
+6. Open **Azure Boards** and connect with a read-only PAT.
+7. Fetch work item `1443229`.
+8. Choose **Local Checkpoint** or **Copilot Checkpoint**, then review the checkpoint list.
+9. Choose **Refresh diff** to show the current changes.
+10. Choose **Evaluate**, confirm sending the story and code to Copilot, then review the results and evidence.
+11. Explain that all checkpoints must be Met for a pass; Not met fails the gate; Inconclusive means a person must review.
+12. Optionally show mutation testing and the PR description action.
 
 ## 9. What Is Needed
 
 - Windows and a compatible Visual Studio installation with ABB Analyze installed.
 - A Git repository open as the active Visual Studio solution.
+- Git installed and available on `PATH` when loading a remote Git skill source.
 - An Azure DevOps Services PAT with **Work Items (Read)** access for the Azure Boards workflow.
 - The GitHub Copilot CLI installed and signed in for Copilot analysis and checkpoint actions.
 - .NET test tools, pytest, or Stryker.NET only for the test or mutation-testing features that use them.
@@ -223,8 +243,10 @@ If the user edits a checkpoint, fetches another work item, or refreshes the diff
 - Copilot checkpoint evaluation only sees the work-item text, checkpoint list, and bounded Git diff that ABB Analyze sends. It does not inspect the entire repository.
 - The checkpoint evaluation does not run tests automatically.
 - A checkpoint may remain Inconclusive if the diff does not give enough verifiable evidence.
+- Remote Git skill loading requires network access to the repository and Git available to the extension; custom sources may have different access requirements.
+- Installing a skill copies its files into the open solution. Review skills from remote sources before using their instructions or resources with Copilot.
 - AI results need developer review; they do not replace tests or engineering judgement.
 
 ## Short Closing Statement
 
-> ABB Analyze puts code review, test guidance, mutation testing, and Azure Boards story checkpoints into Visual Studio. It helps developers connect a work item to changed code and highlights where evidence is clear, missing, or needs human review.
+> ABB Analyze puts code review, test guidance, skill discovery, mutation testing, and Azure Boards story checkpoints into Visual Studio. It helps developers connect a work item to changed code and highlights where evidence is clear, missing, or needs human review.
