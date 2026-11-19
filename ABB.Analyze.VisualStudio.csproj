@@ -14,14 +14,20 @@
   <ItemGroup>
     <None Remove="Quack\quack.exe" />
     <None Remove="MutationQaSummaryTool\**\*.*" />
+    <None Remove="SkillRegistryMcpServer\**\*.*" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="Quack\quack.exe" />
     <Content Include="MutationQaSummaryTool\**\*.*" />
+    <Content Include="SkillRegistryMcpServer\**\*.*" />
+    <Content Include="BundledSkills\**\*.*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
   <ItemGroup>
     <None Include=".github\copilot-instructions.md" />
     <None Include="Tools\MutationQaSummaryTool\MutationQaSummaryTool.csproj" />
+    <None Include="Tools\SkillRegistryMcpServer\SkillRegistryMcpServer.csproj" />
   </ItemGroup>
   <ItemGroup>
     <ProjectCapability Include="CreateVsixContainer" />

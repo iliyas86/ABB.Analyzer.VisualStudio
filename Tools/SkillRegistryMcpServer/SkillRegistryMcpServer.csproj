@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <AssemblyName>SkillRegistryMcpServer</AssemblyName>
+    <RootNamespace>SkillRegistryMcpServer</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+
+  <!-- VS-free sources shared with the extension. -->
+  <ItemGroup>
+    <Compile Include="..\..\Models\SkillModels.cs" Link="Shared\SkillModels.cs" />
+    <Compile Include="..\..\Services\SkillRegistryService.cs" Link="Shared\SkillRegistryService.cs" />
+    <Compile Include="..\..\Services\GitSkillSourceService.cs" Link="Shared\GitSkillSourceService.cs" />
+  </ItemGroup>
+
+</Project>

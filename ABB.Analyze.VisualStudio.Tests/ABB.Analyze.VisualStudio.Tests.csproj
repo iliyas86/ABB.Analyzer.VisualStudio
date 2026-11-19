@@ -38,9 +38,18 @@
     <Compile Include="..\Services\CopilotCliRunner.cs" Link="Sources\CopilotCliRunner.cs" />
     <Compile Include="..\Models\MutationModels.cs" Link="Sources\MutationModels.cs" />
     <Compile Include="..\Services\MutationCsvExportService.cs" Link="Sources\MutationCsvExportService.cs" />
+    <Compile Include="..\Models\SkillModels.cs" Link="Sources\SkillModels.cs" />
+    <Compile Include="..\Services\SkillRegistryService.cs" Link="Sources\SkillRegistryService.cs" />
+    <Compile Include="..\Services\GitSkillSourceService.cs" Link="Sources\GitSkillSourceService.cs" />
+    <Compile Include="..\Services\McpStdioClient.cs" Link="Sources\McpStdioClient.cs" />
+    <Compile Include="..\Services\McpSkillRegistryService.cs" Link="Sources\McpSkillRegistryService.cs" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="System.Net.Http" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Tools\SkillRegistryMcpServer\SkillRegistryMcpServer.csproj" />
   </ItemGroup>
 
 </Project>

@@ -41,6 +41,8 @@ public partial class AbbAnalyzeControl : UserControl
 
         Loaded +=
             AbbAnalyzeControl_Loaded;
+
+        Unloaded += (_, __) => _mcpSkillService.Dispose();
     }
 
     public void RunLocalCheck() => StartAnalysis(false);
@@ -54,6 +56,21 @@ public partial class AbbAnalyzeControl : UserControl
     private string _selectedModel = string.Empty;
     private bool _modelsLoaded;
     private MutationSummary? _mutationSummary;
+    private readonly SkillRegistryService _skillRegistryService = new();
+    private readonly McpSkillRegistryService _mcpSkillService = new();
+    private string _selectedSkillCategory = string.Empty;
+    private bool _skillsLoaded;
+    private bool _skillsBusy;
+    private bool _remoteLoaded;
+    private SkillSourceKind _skillSource = SkillSourceKind.Local;
+    private List<SkillInfo> _remoteSkills = new();
+
+    private enum SkillSourceKind
+    {
+        Local,
+        Git,
+        Mcp
+    }
 
 
     internal enum MutationViewState
@@ -95,6 +112,11 @@ public partial class AbbAnalyzeControl : UserControl
 
         Tabs.SelectedIndex =
             selectedIndex;
+
+        if (selectedIndex == 7)
+        {
+            RefreshSkills(forceRefresh: !_skillsLoaded);
+        }
     }
 
     private async void AbbAnalyzeControl_Loaded(
@@ -1660,6 +1682,555 @@ public partial class AbbAnalyzeControl : UserControl
             state == MutationViewState.Completed
                 ? Visibility.Visible
                 : Visibility.Collapsed;
+    }
+
+    private void RefreshSkills(bool forceRefresh = false)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+
+        try
+        {
+            string? solutionDir = SkillRegistryService.TryGetSolutionDirectory();
+            string query = SkillsSearchTextBox?.Text ?? string.Empty;
+            string customFolder = SkillsCustomFolderTextBox?.Text ?? string.Empty;
+
+            SkillSearchResult result;
+            if (_skillSource == SkillSourceKind.Local)
+            {
+                result = _skillRegistryService.SearchSkills(
+                    solutionDir,
+                    query,
+                    _selectedSkillCategory,
+                    customFolder,
+                    SkillRegistryService.DefaultInstallSubpath,
+                    forceRefresh);
+
+                _skillsLoaded = true;
+            }
+            else
+            {
+                result = _skillRegistryService.SearchSkillList(
+                    _remoteSkills,
+                    solutionDir,
+                    query,
+                    _selectedSkillCategory);
+            }
+
+            if (SkillsList != null)
+            {
+                SkillsList.ItemsSource = result.Skills;
+            }
+
+            if (SkillsCategoryList != null)
+            {
+                SkillsCategoryList.ItemsSource = result.Categories;
+            }
+
+            if (SkillsAllCategoryButton != null)
+            {
+                bool allSelected = string.IsNullOrEmpty(_selectedSkillCategory);
+                SkillsAllCategoryButton.Content = $"All ({result.TotalCount})";
+                SkillsAllCategoryButton.Background = new SolidColorBrush(
+                    (Color)ColorConverter.ConvertFromString(allSelected ? "#094771" : "#2D2D30"));
+                SkillsAllCategoryButton.BorderBrush = new SolidColorBrush(
+                    (Color)ColorConverter.ConvertFromString(allSelected ? "#4FC1FF" : "#3F3F46"));
+            }
+
+            if (SkillsEmptyPanel != null)
+            {
+                SkillsEmptyPanel.Visibility = result.Skills.Count == 0
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+
+                bool needsLoad = _skillSource != SkillSourceKind.Local && !_remoteLoaded;
+                SkillsEmptyTitleText.Text = needsLoad
+                    ? "Registry not loaded"
+                    : "No skills match your search";
+                SkillsEmptyHintText.Text = needsLoad
+                    ? "Choose the default ABB registry or enter a Git URL, then click Load."
+                    : "Try clearing your filters or searching for different keywords.";
+            }
+
+            if (SkillsSubtitleText != null)
+            {
+                int installedCount = 0;
+                foreach (SkillInfo s in result.Skills)
+                {
+                    if (s.IsInstalled)
+                    {
+                        installedCount++;
+                    }
+                }
+
+                string targetInfo = string.IsNullOrWhiteSpace(solutionDir)
+                    ? "Open a solution to install skills"
+                    : $@"Target: {Path.Combine(solutionDir, SkillRegistryService.DefaultInstallSubpath)}";
+
+                string countText = result.Skills.Count == 1
+                    ? "1 skill"
+                    : $"{result.Skills.Count} skills";
+
+                SkillsSubtitleText.Text = $"{countText} ({installedCount} installed) • {targetInfo}";
+            }
+        }
+        catch (Exception ex)
+        {
+            OperationStatus.Text = "Failed to load skills: " + ex.Message;
+        }
+    }
+
+    private async void SkillsRefreshButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_skillSource != SkillSourceKind.Local)
+        {
+            await LoadRemoteSkillsAsync();
+            return;
+        }
+
+        RefreshSkills(forceRefresh: true);
+        OperationStatus.Text = "Skills registry refreshed.";
+    }
+
+    private void SkillsSourceCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (SkillsLocalPanel == null || SkillsRemotePanel == null)
+        {
+            return;
+        }
+
+        string tag = (sender as ComboBox)?.SelectedItem is ComboBoxItem sourceItem
+            ? sourceItem.Tag?.ToString() ?? "local"
+            : "local";
+        _skillSource = tag switch
+        {
+            "git" => SkillSourceKind.Git,
+            "mcp" => SkillSourceKind.Mcp,
+            _ => SkillSourceKind.Local
+        };
+
+        SkillsLocalPanel.Visibility = _skillSource == SkillSourceKind.Local ? Visibility.Visible : Visibility.Collapsed;
+        SkillsRemotePanel.Visibility = _skillSource == SkillSourceKind.Local ? Visibility.Collapsed : Visibility.Visible;
+
+        _remoteSkills = new List<SkillInfo>();
+        _remoteLoaded = false;
+        _selectedSkillCategory = string.Empty;
+
+        if (_skillSource != SkillSourceKind.Mcp)
+        {
+            _mcpSkillService.Dispose();
+        }
+
+        RefreshSkills(forceRefresh: _skillSource == SkillSourceKind.Local && !_skillsLoaded);
+    }
+
+    private void SkillsRegistryModeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (SkillsGitUrlTextBox == null)
+        {
+            return;
+        }
+
+        bool custom = string.Equals(
+            ((sender as ComboBox)?.SelectedItem as ComboBoxItem)?.Tag?.ToString(),
+            "custom",
+            StringComparison.Ordinal);
+
+        SkillsGitUrlTextBox.IsReadOnly = !custom;
+        SkillsGitUrlTextBox.Text = custom ? string.Empty : GitSkillSourceService.DefaultRegistryUrl;
+        SkillsUrlHintText.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
+        if (custom)
+        {
+            SkillsGitUrlTextBox.Focus();
+        }
+
+        _remoteSkills = new List<SkillInfo>();
+        _remoteLoaded = false;
+        _selectedSkillCategory = string.Empty;
+        if (SkillsList != null)
+        {
+            RefreshSkills();
+        }
+    }
+
+    private async void SkillsLoadRemoteButton_Click(object sender, RoutedEventArgs e) =>
+        await LoadRemoteSkillsAsync();
+
+    private async Task LoadRemoteSkillsAsync()
+    {
+        if (_skillsBusy || _skillSource == SkillSourceKind.Local)
+        {
+            return;
+        }
+
+        string url = SkillsGitUrlTextBox.Text.Trim();
+        if (!GitSkillSourceService.TryValidateUrl(url, out string error))
+        {
+            OperationStatus.Text = error;
+            return;
+        }
+
+        SkillSourceKind source = _skillSource;
+
+        SetSkillsBusy(true);
+        OperationStatus.Text = source == SkillSourceKind.Git
+            ? "Syncing Git registry (first run clones the repository)..."
+            : "Starting MCP server and reading skills (first run clones the registry)...";
+
+        try
+        {
+            List<SkillInfo> skills;
+            string warning = string.Empty;
+
+            if (source == SkillSourceKind.Git)
+            {
+                SkillRegistryService registry = _skillRegistryService;
+                (skills, warning) = await Task.Run(() =>
+                {
+                    GitCheckout checkout = GitSkillSourceService.Sync(
+                        url,
+                        GitSkillSourceService.DefaultCacheRoot);
+
+                    return (
+                        registry.LoadSkillsFromDirectories(checkout.SkillRoots, "git", checkout.FallbackRoot),
+                        checkout.Warning);
+                });
+            }
+            else
+            {
+                skills = await _mcpSkillService.ListSkillsAsync(url, CancellationToken.None);
+            }
+
+            // Ignore the result if the user switched source while loading.
+            if (source != _skillSource)
+            {
+                return;
+            }
+
+            _remoteSkills = skills;
+            _remoteLoaded = true;
+            _selectedSkillCategory = string.Empty;
+            RefreshSkills();
+
+            OperationStatus.Text = warning.Length > 0
+                ? warning
+                : skills.Count == 0
+                    ? $"No SKILL.md files were found in {url}."
+                    : $"Loaded {skills.Count} skill(s) from {url}.";
+        }
+        catch (Exception ex)
+        {
+            OperationStatus.Text = "Failed to load registry: " + ex.Message;
+        }
+        finally
+        {
+            SetSkillsBusy(false);
+        }
+    }
+
+    private void SetSkillsBusy(bool busy)
+    {
+        _skillsBusy = busy;
+        SkillsLoadRemoteButton.IsEnabled = !busy;
+        SkillsRefreshButton.IsEnabled = !busy;
+        SkillsSourceCombo.IsEnabled = !busy;
+        SkillsRegistryModeCombo.IsEnabled = !busy;
+    }
+
+    private void SkillsLoadFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        string folder = SkillsCustomFolderTextBox?.Text?.Trim() ?? string.Empty;
+        if (!string.IsNullOrEmpty(folder) && !Directory.Exists(folder))
+        {
+            OperationStatus.Text = "Local skills folder not found: " + folder;
+            return;
+        }
+
+        RefreshSkills(forceRefresh: true);
+        OperationStatus.Text = string.IsNullOrEmpty(folder)
+            ? "Loaded bundled and solution skills."
+            : "Loaded skills from: " + folder;
+    }
+
+    private void SkillsSearchTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        string text = SkillsSearchTextBox?.Text ?? string.Empty;
+        if (SkillsSearchPlaceholder != null)
+        {
+            SkillsSearchPlaceholder.Visibility = string.IsNullOrEmpty(text)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
+        if (SkillsSearchClearButton != null)
+        {
+            SkillsSearchClearButton.Visibility = string.IsNullOrEmpty(text)
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+        }
+
+        if (_skillsLoaded)
+        {
+            RefreshSkills(forceRefresh: false);
+        }
+    }
+
+    private void SkillsSearchClearButton_Click(object sender, RoutedEventArgs e)
+    {
+        _selectedSkillCategory = string.Empty;
+        if (SkillsSearchTextBox != null)
+        {
+            SkillsSearchTextBox.Text = string.Empty;
+        }
+
+        RefreshSkills(forceRefresh: false);
+    }
+
+    private void SkillAllCategoryButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(_selectedSkillCategory))
+        {
+            return;
+        }
+
+        _selectedSkillCategory = string.Empty;
+        RefreshSkills(forceRefresh: false);
+    }
+
+    private void SkillCategoryButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn || btn.Tag is not string category)
+        {
+            return;
+        }
+
+        _selectedSkillCategory = string.Equals(_selectedSkillCategory, category, StringComparison.OrdinalIgnoreCase)
+            ? string.Empty
+            : category;
+
+        RefreshSkills(forceRefresh: false);
+    }
+
+    private void SkillTagButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn || btn.Tag is not string tag)
+        {
+            return;
+        }
+
+        if (SkillsSearchTextBox != null)
+        {
+            SkillsSearchTextBox.Text = tag;
+        }
+    }
+
+    private void CopySkillTriggerButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is string trigger && !string.IsNullOrWhiteSpace(trigger))
+        {
+            Clipboard.SetText(trigger);
+            OperationStatus.Text = "Copied skill trigger to clipboard.";
+        }
+    }
+
+    private async void InstallSkillButton_Click(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+
+        if (sender is not Button btn || btn.Tag is not SkillInfo skill)
+        {
+            return;
+        }
+
+        if (_skillsBusy)
+        {
+            return;
+        }
+
+        string? solutionDir = SkillRegistryService.TryGetSolutionDirectory();
+        if (string.IsNullOrWhiteSpace(solutionDir))
+        {
+            MessageBox.Show(
+                "Please open a solution before installing a skill.",
+                "ABB Skills",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        if (skill.IsInstalled)
+        {
+            MessageBoxResult confirm = MessageBox.Show(
+                $"Skill '{skill.Name}' is already installed at:\n{skill.InstalledPath}\n\nOverwrite with the latest files?",
+                "Reinstall Skill",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (confirm != MessageBoxResult.Yes)
+            {
+                return;
+            }
+        }
+
+        try
+        {
+            string installedPath;
+            if (string.Equals(skill.Source, "mcp", StringComparison.Ordinal))
+            {
+                SetSkillsBusy(true);
+                OperationStatus.Text = $"Installing '{skill.Name}' through the MCP server...";
+                await _mcpSkillService.InstallSkillAsync(skill, solutionDir!, CancellationToken.None);
+                installedPath = _skillRegistryService.GetTargetDirectory(
+                    skill,
+                    solutionDir!,
+                    SkillRegistryService.DefaultInstallSubpath);
+            }
+            else
+            {
+                installedPath = _skillRegistryService.InstallSkill(
+                    skill,
+                    solutionDir!,
+                    SkillRegistryService.DefaultInstallSubpath);
+            }
+
+            RefreshSkills(forceRefresh: true);
+            OperationStatus.Text = $"Installed skill '{skill.Name}' to {installedPath}";
+        }
+        catch (Exception ex)
+        {
+            OperationStatus.Text = "Failed to install skill: " + ex.Message;
+            MessageBox.Show(
+                "Failed to install skill: " + ex.Message,
+                "ABB Skills",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+        finally
+        {
+            if (_skillsBusy)
+            {
+                SetSkillsBusy(false);
+            }
+        }
+    }
+
+    private void UninstallSkillButton_Click(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+
+        if (sender is not Button btn || btn.Tag is not SkillInfo skill)
+        {
+            return;
+        }
+
+        string? solutionDir = SkillRegistryService.TryGetSolutionDirectory();
+        if (string.IsNullOrWhiteSpace(solutionDir))
+        {
+            return;
+        }
+
+        MessageBoxResult confirm = MessageBox.Show(
+            $"Remove skill '{skill.Name}' from:\n{skill.InstalledPath}?",
+            "Uninstall Skill",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (confirm != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        try
+        {
+            _skillRegistryService.UninstallSkill(
+                skill,
+                solutionDir!,
+                SkillRegistryService.DefaultInstallSubpath);
+
+            RefreshSkills(forceRefresh: true);
+            OperationStatus.Text = $"Uninstalled skill '{skill.Name}'.";
+        }
+        catch (Exception ex)
+        {
+            OperationStatus.Text = "Failed to uninstall skill: " + ex.Message;
+        }
+    }
+
+    private async void ViewSkillFileButton_Click(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+
+        if (sender is not Button btn || btn.Tag is not SkillInfo skill)
+        {
+            return;
+        }
+
+        string filePath = skill.IsInstalled && File.Exists(Path.Combine(skill.InstalledPath, "SKILL.md"))
+            ? Path.Combine(skill.InstalledPath, "SKILL.md")
+            : skill.SkillFilePath;
+
+        if (string.IsNullOrWhiteSpace(filePath) &&
+            string.Equals(skill.Source, "mcp", StringComparison.Ordinal))
+        {
+            try
+            {
+                OperationStatus.Text = $"Reading '{skill.Name}' through the MCP server...";
+                string body = await _mcpSkillService.GetSkillBodyAsync(skill, CancellationToken.None);
+                string folder = Path.Combine(Path.GetTempPath(), "ABB.Analyze.Skills", skill.Id);
+                Directory.CreateDirectory(folder);
+                filePath = Path.Combine(folder, "SKILL.md");
+                File.WriteAllText(filePath, body, new UTF8Encoding(false));
+            }
+            catch (Exception ex)
+            {
+                OperationStatus.Text = "Could not read skill through MCP: " + ex.Message;
+                return;
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+        {
+            OperationStatus.Text = "SKILL.md file not found.";
+            return;
+        }
+
+        try
+        {
+            VsShellUtilities.OpenDocument(
+                ServiceProvider.GlobalProvider,
+                filePath);
+            OperationStatus.Text = "Opened " + filePath;
+        }
+        catch (Exception ex)
+        {
+            OperationStatus.Text = "Could not open SKILL.md: " + ex.Message;
+        }
+    }
+
+    private void OpenSkillFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn || btn.Tag is not SkillInfo skill)
+        {
+            return;
+        }
+
+        string folder = !string.IsNullOrWhiteSpace(skill.InstalledPath) && Directory.Exists(skill.InstalledPath)
+            ? skill.InstalledPath
+            : skill.DirPath;
+
+        if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+        {
+            OperationStatus.Text = "Skill folder not found.";
+            return;
+        }
+
+        try
+        {
+            System.Diagnostics.Process.Start("explorer.exe", $"\"{folder}\"");
+        }
+        catch (Exception ex)
+        {
+            OperationStatus.Text = "Could not open folder: " + ex.Message;
+        }
     }
 
 }
