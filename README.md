@@ -32,6 +32,23 @@ The extension uses the **QUACK** analysis engine. A tested, self-contained `quac
 - [ABB Analyze Skills: End-User Guide](docs/Skills_User_Guide.md) — browse, review, install, and troubleshoot skills.
 - [Feature Presentation Guide](FEATURES_PRESENTATION_GUIDE.md) — overview and demonstration flow for ABB Analyze features.
 
+## Skill discovery and installation
+
+The **Skills** tab discovers reusable Copilot skills (folders containing a `SKILL.md` plus optional references) and installs them into the open solution.
+
+| Source | What it loads |
+| --- | --- |
+| **Local (bundled + folder)** | Skills bundled with the extension, the solution's `.github\skills`, `.vscode\skills` and `skills` folders, and an optional local folder. |
+| **Git repository** | A Git URL (HTTPS/SSH), a GitHub `/tree/<branch>/<folder>` link, or a local Git folder. The default ABB registry is preselected; choose **Custom Git repository** for another source. |
+| **MCP server (abbskillregistry)** | Skills served by the bundled `abbskillregistry` MCP server, including `SKILL.md` retrieval through the registry. |
+
+- Git sources are cloned to `%LOCALAPPDATA%\ABB.Analyze\SkillRegistries` and updated on later loads; if an update fails, the previously cached copy is shown with a warning.
+- Search by name, description, ID, author, tags, or category, and review `SKILL.md` before installing.
+- **Install to Solution** copies the skill to `<solution folder>\.github\skills\<skill-id>`. **Reinstall** overwrites it and **Uninstall** removes it. Installation requires an open solution.
+- Skills are untrusted instructions and resources; review content from external sources before use.
+
+See the [Skills End-User Guide](docs/Skills_User_Guide.md) for step-by-step instructions and troubleshooting.
+
 ## Architecture
 
 ```text

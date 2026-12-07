@@ -56,7 +56,9 @@ Local discovery searches the open solution's `.github\skills`, `.vscode\skills`,
    - An SSH Git URL or an existing local Git folder
 4. Select **Load**.
 
-When a GitHub `/tree/<branch>/<folder>` link is used, ABB Analyze checks out the repository and scans the specified folder. For a repository URL without a folder path, it looks in conventional skill folders and then scans the repository root if needed. Only folders containing a valid `SKILL.md` are listed.
+When a GitHub `/tree/<branch>/<folder>` link is used, ABB Analyze checks out the repository and scans the specified folder. For a repository URL without a folder path, it looks in these conventional skill folders in order (`skills`, `.github/skills`, `.claude/skills`, `.agents/skills`, `.codex/skills`) and then scans the repository root if needed. Only folders containing a valid `SKILL.md` are listed.
+
+Git sources are cached under `%LOCALAPPDATA%\ABB.Analyze\SkillRegistries`. If a later update cannot reach the repository, ABB Analyze shows the previously downloaded copy with a warning.
 
 ### Load through the MCP registry
 
